@@ -1,0 +1,63 @@
+name: Build ALIF APP APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Configure App Logo
+        run: |
+          python3 -m pip install pillow -q
+          python3 -c "
+          import os
+          from PIL import Image
+
+          img = None
+          for name in ['logo.png', 'logo.jpg', 'logo.jpeg']:
+              if os.path.exists(name):
+                  img = Image.open(name).convert('RGBA')
+                  break
+
+          if img is not None:
+              sizes = {
+                  'mipmap-mdpi': 48,
+                  'mipmap-hdpi': 72,
+                  'mipmap-xhdpi': 96,
+                  'mipmap-xxhdpi': 144,
+                  'mipmap-xxxhdpi': 192
+              }
+              for folder, size in sizes.items():
+                  path = f'app/src/main/res/{folder}'
+                  os.makedirs(path, exist_ok=True)
+                  resized = img.resize((size, size), Image.LANCZOS)
+                  resized.save(f'{path}/ic_launcher.png', 'PNG')
+                  resized.save(f'{path}/ic_launcher_round.png', 'PNG')
+          "
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload ALIF APP APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALIF-APP-v1.0
+          path: app/build/outputs/apk/debug/app-debug.apk
